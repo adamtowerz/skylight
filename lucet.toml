@@ -11,6 +11,9 @@ template = true
 # Node and npm come from nvm; npm's download cache must be writable.
 readable = ["~/.nvm"]
 writable = ["~/.npm"]
+# The deploy skill pushes to main and reads Vercel's commit status with gh. The remote is HTTPS
+# and the keychain is out of reach, so pushes authenticate with gh's token too.
+gh = true
 
 # The served build that screenshots are taken of, and the baseline build it's compared against.
 # scripts/browser.mjs and scripts/baseline.sh default to these ($LUCET_PORT_WEB,

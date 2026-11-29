@@ -17,6 +17,8 @@ when the user has asked for it; experiments stay local.
    git fetch origin && git rebase origin/main      # other sessions push to main too
    git push origin HEAD:main
    ```
+   In a Lucet worktree the keychain is out of reach, so push with gh's token (`gh = true` in
+   `lucet.toml`): `git -c credential.helper='!gh auth git-credential' push origin HEAD:main`.
 3. Wait for Vercel's commit status (`pending` → `success`, usually a minute or two):
    ```sh
    gh api repos/adamtowerz/skylight/commits/$(git rev-parse HEAD)/status --jq .state
@@ -28,5 +30,6 @@ when the user has asked for it; experiments stay local.
    node scripts/screenshot.mjs --url 'https://www.skylight.sh/?hour=18.8&speed=0' \
      --out .context/prod.png --wait 6000                   # then look at it
    ```
+   (Under Lucet, run it as the `screenshot` host script with the same arguments.)
    The CDN serves the new HTML as soon as the deployment is promoted (`s-maxage` is purged per
    deployment); if the screenshot shows the old look, check step 3 again before suspecting cache.
