@@ -2,17 +2,21 @@
 # Builds a git ref in a temporary worktree and serves it, so a "before" can run beside the
 # working tree's "after":
 #
-#   scripts/baseline.sh [ref=HEAD] [port=3418]      # builds, then serves in the foreground
-#   git worktree remove --force /tmp/skylight-<ref>  # when done
+#   scripts/baseline.sh [ref=HEAD] [port]                # builds, then serves in the foreground
+#   git worktree remove --force "$TMPDIR/skylight-<ref>"  # when done
+#
+# The port defaults to the worktree's baseline port under Lucet (`lucet.toml`), else 3418. The
+# build goes in $TMPDIR, which Lucet gives each worktree its own, so two never share one.
 #
 # The worktree gets a copy-on-write clone of node_modules rather than a symlink, because
 # Turbopack refuses a node_modules that resolves outside the project root.
 set -euo pipefail
 
 ref="${1:-HEAD}"
-port="${2:-3418}"
+port="${2:-${LUCET_PORT_BASELINE:-3418}}"
 root="$(git rev-parse --show-toplevel)"
-dir="/tmp/skylight-$(printf %s "$ref" | tr -c 'A-Za-z0-9._-' '-')"
+tmp="${TMPDIR:-/tmp}"
+dir="${tmp%/}/skylight-$(printf %s "$ref" | tr -c 'A-Za-z0-9._-' '-')"
 sha="$(git rev-parse --verify "$ref^{commit}")"
 
 if [ -d "$dir" ]; then

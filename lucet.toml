@@ -1,33 +1,63 @@
-# Skylight is a WebGPU page, verified by screenshotting it in the Mac's Chrome
-# (scripts/browser.mjs launches Playwright with channel "chrome"), so worktrees
-# live on the Mac rather than in a Linux container.
+# Skylight is a WebGPU page, verified by screenshotting it in the Mac's Chrome (Metal), so
+# worktrees live on the Mac rather than in a Linux container.
 [worktree]
 isolation = "macos-sandbox"
-# With a lockfile in sync, `npm install` only fetches what changed, so a
-# worktree cloned from the template's node_modules is ready in seconds.
+# With a lockfile in sync, `npm install` only fetches what changed, so a worktree cloned from
+# the template's node_modules is ready in seconds.
 setup = { run = "npm install --no-audit --no-fund", incremental = true }
 template = true
 
 [sandbox]
 # Node and npm come from nvm; npm's download cache must be writable.
-# Chrome (/Applications) is readable already.
 readable = ["~/.nvm"]
 writable = ["~/.npm"]
 
-# The served build that screenshots are taken of (CLAUDE.md's 3417), and the
-# baseline build it's compared against (scripts/baseline.sh, CLAUDE.md's 3418).
+# The served build that screenshots are taken of, and the baseline build it's compared against.
+# scripts/browser.mjs and scripts/baseline.sh default to these ($LUCET_PORT_WEB,
+# $LUCET_PORT_BASELINE), and fall back to 3417 and 3418 outside Lucet.
 [[ports]]
 name = "web"
-container = 3417   # ignored on the Mac; the server listens on $LUCET_PORT_WEB
+container = 3417   # ignored on the Mac
 
 [[ports]]
 name = "baseline"
-container = 3418   # ignored on the Mac; scripts/baseline.sh takes $LUCET_PORT_BASELINE
+container = 3418   # ignored on the Mac
 
 [run.web]
-description = "Production build served with next start, as screenshots expect"
+description = "The production build, served with next start on $LUCET_PORT_WEB: what screenshots are taken of. Restart it after every change."
 command = 'export NEXT_TELEMETRY_DISABLED=1 && npx next build && exec npx next start -p "$LUCET_PORT_WEB"'
 
+[run.baseline]
+description = "HEAD built in $TMPDIR and served on $LUCET_PORT_BASELINE (scripts/baseline.sh): the \"before\" for comparisons"
+command = 'NEXT_TELEMETRY_DISABLED=1 exec scripts/baseline.sh HEAD'
+
 [run.dev]
-description = "next dev, for quick iteration"
+description = "next dev on $LUCET_PORT_WEB, for quick iteration (not for screenshots)"
 command = 'NEXT_TELEMETRY_DISABLED=1 exec npx next dev -p "$LUCET_PORT_WEB"'
+
+# Chrome can't start inside the worktree's sandbox, so the scripts that drive it run here, in
+# the host-script sandbox: reads are open, writes only reach the worktree and temp directories,
+# so they're safe to run without asking. Arguments pass through to the script.
+[host_scripts.shots]
+description = "node scripts/shots.mjs …: a matrix of frozen skies, one PNG each (--base defaults to the web port; --hours, --moods, --dpr, --theme, --out, …)"
+run = 'scripts/host-node.sh scripts/shots.mjs "$@"'
+isolation = "macos-sandbox"
+approve = false
+
+[host_scripts.screenshot]
+description = "node scripts/screenshot.mjs …: one page, or a sequence from one load (--url defaults to the web port; --out, --wait, --size, --dpr, --theme)"
+run = 'scripts/host-node.sh scripts/screenshot.mjs "$@"'
+isolation = "macos-sandbox"
+approve = false
+
+[host_scripts.sheet]
+description = "node scripts/sheet.mjs …: labelled contact sheets and before/after grids from PNGs (--before, --after, --diff, --crop, --out, …)"
+run = 'scripts/host-node.sh scripts/sheet.mjs "$@"'
+isolation = "macos-sandbox"
+approve = false
+
+[host_scripts.frametime]
+description = "node scripts/frametime.mjs …: GPU time per pass (--url defaults to the web port at 18.8, frozen; --size, --dpr, --seconds)"
+run = 'scripts/host-node.sh scripts/frametime.mjs "$@"'
+isolation = "macos-sandbox"
+approve = false

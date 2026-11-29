@@ -83,6 +83,11 @@ clear, softOvercast) · scroll/drag scrubs time (touch winds 4× further, and a 
 - `next start` leaves a `next-server` child listening after its parent dies. Kill by port and
   confirm it's free before restarting, or you will screenshot a stale build. Use private ports
   (3417, baseline 3418); leave other ports alone.
+- In a Lucet worktree (`lucet.toml`), each worktree has its own ports (`$LUCET_PORT_WEB`,
+  `$LUCET_PORT_BASELINE`), which the scripts default to. Serve with the `web` and `baseline` run
+  commands, not from the shell, and drive Chrome (it can't start in the worktree's sandbox)
+  through the `shots`, `screenshot`, `sheet` and `frametime` host scripts. `render-review` has
+  the details.
 - Screenshots need ~6 s for the reveal, TAA and exposure to settle.
 - `.context/` is gitignored scratch: screenshots, sheets, notes.
 - Work happens on `main`; every push to `main` deploys production at www.skylight.sh. Don't push

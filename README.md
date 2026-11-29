@@ -366,7 +366,9 @@ npm start
 
 The scripts in `scripts/` drive the installed Google Chrome through Playwright with WebGPU on;
 they fail fast without a WebGPU adapter and echo console errors. Serve a build first
-(`npm run build && npx next start -p 3417`).
+(`npm run build && npx next start -p 3417`). In a [Lucet](lucet.toml) worktree, each worktree has
+its own ports, which the scripts default to: serve with the `web` and `baseline` run commands,
+and run the scripts that drive Chrome as host scripts of the same names.
 
 ```sh
 # One page, optionally a sequence from one load (writes reveal-0ms.png, …)

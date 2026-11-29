@@ -9,7 +9,22 @@ Nothing about the look is done until you have seen it. Build, serve on a private
 matrix of frozen skies, **open every image yourself**, and compare against a baseline build in
 labelled sheets. All tools are in `scripts/` (Playwright + installed Chrome, no Python).
 
+**In a Lucet worktree** (`$LUCET_WORKTREE_NAME` is set; `lucet.toml`) the ports are the
+worktree's own, `$LUCET_PORT_WEB` and `$LUCET_PORT_BASELINE`, and the scripts default to them:
+read 3417 and 3418 below as those. Two more things differ from a plain checkout:
+
+- **Servers are run commands**: `run_start web` (builds, then `next start`), `run_start baseline`
+  (HEAD, below), `run_output` to see it ready, `run_stop`. The sandbox can't see or kill a server
+  started from an earlier shell command, so don't serve with `npx next start` yourself.
+- **Chrome runs through host scripts**: it can't start inside the worktree's sandbox. Wherever
+  this skill says `node scripts/X.mjs …`, call `host_script_run` with script `X` (`shots`,
+  `screenshot`, `sheet`, `frametime`) and the same arguments. They run unasked and write into the
+  worktree. Arguments aren't expanded, so pass ports as numbers (`echo $LUCET_PORT_BASELINE`).
+
 ## 1. Build and serve (port 3417 is yours)
+
+Under Lucet: `run_stop web` (if running), then `run_start web`; wait for `Ready` in `run_output`.
+Elsewhere:
 
 ```sh
 lsof -nP -iTCP:3417 -sTCP:LISTEN            # must be empty, or the old build answers
@@ -24,10 +39,13 @@ that is not running.
 
 ## 2. Baseline ("before")
 
+Under Lucet: `run_start baseline` serves HEAD on `$LUCET_PORT_BASELINE`; `run_stop baseline`
+when done. Elsewhere:
+
 ```sh
-scripts/baseline.sh HEAD 3418      # background it; worktree in /tmp/skylight-HEAD, serves :3418
+scripts/baseline.sh HEAD 3418      # background it; worktree in $TMPDIR/skylight-HEAD, serves :3418
 # … compare …
-lsof -nP -tiTCP:3418 -sTCP:LISTEN | xargs kill && git worktree remove --force /tmp/skylight-HEAD
+lsof -nP -tiTCP:3418 -sTCP:LISTEN | xargs kill && git worktree remove --force "$TMPDIR/skylight-HEAD"
 ```
 
 Any ref works (`HEAD~2`, a sha). HEAD is the usual baseline for uncommitted work.
@@ -35,8 +53,8 @@ Any ref works (`HEAD~2`, a sha). HEAD is the usual baseline for uncommitted work
 ## 3. Render the matrix
 
 ```sh
-node scripts/shots.mjs --base http://localhost:3418 --out .context/shots/before
-node scripts/shots.mjs --base http://localhost:3417 --out .context/shots/after
+node scripts/shots.mjs --base http://localhost:3418 --out .context/shots/before   # the baseline port
+node scripts/shots.mjs --out .context/shots/after                                # the served build
 #   [--hours 7,13,18.3,18.8,19.1,23] [--moods 0,1,2] [--dpr 1,2] [--theme dark,light]
 #   [--size 1440x900] [--wait 6000] [--params 'speed=1'] [--motion]
 ```
@@ -132,7 +150,7 @@ report.
 ## Failure modes checklist
 
 - Stale server: the change "did nothing" (or the diff is pure grain) → rebuild and restart, check
-  the port.
+  the port (under Lucet, `run_stop web` and `run_start web` again).
 - Captured too early: TAA (≈ 10 frames) and exposure (adapts at 1.5/s) need ~6 s; a half-open
   radial mask means the page was starved or the wait too short.
 - NaN / Inf: black or oddly coloured pixels, black blocks that spread through the TAA history, a

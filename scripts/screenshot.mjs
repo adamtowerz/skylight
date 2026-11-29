@@ -2,7 +2,7 @@
 /**
  * Screenshots the sky in a real WebGPU browser (installed Google Chrome, via Playwright).
  *
- *   node scripts/screenshot.mjs --url 'http://localhost:3000/?hour=18.2&speed=0' \
+ *   node scripts/screenshot.mjs --url 'http://localhost:3417/?hour=18.2&speed=0' \
  *     --out .context/sunset.png --wait 5000 [--size 1440x900] [--dpr 2] [--theme light] [--headed]
  *
  * Several `--wait` values (e.g. `--wait 0,1500,5000`) capture a sequence from one page load,
@@ -12,11 +12,11 @@
  */
 
 import { parseArgs } from 'node:util'
-import { launchChrome, list, openPage, requireWebGpu } from './browser.mjs'
+import { launchChrome, list, openPage, requireWebGpu, served } from './browser.mjs'
 
 const { values } = parseArgs({
   options: {
-    url: { type: 'string', default: 'http://localhost:3000/' },
+    url: { type: 'string', default: `${served}/` },
     out: { type: 'string', default: '.context/screenshot.png' },
     wait: { type: 'string', default: '5000' },
     size: { type: 'string', default: '1440x900' },
