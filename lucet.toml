@@ -1,0 +1,33 @@
+# Skylight is a WebGPU page, verified by screenshotting it in the Mac's Chrome
+# (scripts/browser.mjs launches Playwright with channel "chrome"), so worktrees
+# live on the Mac rather than in a Linux container.
+[worktree]
+isolation = "macos-sandbox"
+# With a lockfile in sync, `npm install` only fetches what changed, so a
+# worktree cloned from the template's node_modules is ready in seconds.
+setup = { run = "npm install --no-audit --no-fund", incremental = true }
+template = true
+
+[sandbox]
+# Node and npm come from nvm; npm's download cache must be writable.
+# Chrome (/Applications) is readable already.
+readable = ["~/.nvm"]
+writable = ["~/.npm"]
+
+# The served build that screenshots are taken of (CLAUDE.md's 3417), and the
+# baseline build it's compared against (scripts/baseline.sh, CLAUDE.md's 3418).
+[[ports]]
+name = "web"
+container = 3417   # ignored on the Mac; the server listens on $LUCET_PORT_WEB
+
+[[ports]]
+name = "baseline"
+container = 3418   # ignored on the Mac; scripts/baseline.sh takes $LUCET_PORT_BASELINE
+
+[run.web]
+description = "Production build served with next start, as screenshots expect"
+command = 'export NEXT_TELEMETRY_DISABLED=1 && npx next build && exec npx next start -p "$LUCET_PORT_WEB"'
+
+[run.dev]
+description = "next dev, for quick iteration"
+command = 'NEXT_TELEMETRY_DISABLED=1 exec npx next dev -p "$LUCET_PORT_WEB"'
