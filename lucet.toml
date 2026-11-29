@@ -64,3 +64,9 @@ description = "node scripts/frametime.mjs …: GPU time per pass (--url defaults
 run = 'scripts/host-node.sh scripts/frametime.mjs "$@"'
 isolation = "macos-sandbox"
 approve = false
+
+[host_scripts.video]
+description = "node scripts/video.mjs …: records the sky in real time and encodes the looping share video with Homebrew's ffmpeg (--url defaults to the web port at 18.3; --seconds, --fade, --size, --dpr, --out)"
+run = 'scripts/host-node.sh scripts/video.mjs "$@"'
+isolation = "macos-sandbox"
+approve = false
