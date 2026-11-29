@@ -4,18 +4,20 @@
  * faststart H.264 MP4 that link previews (iMessage, Discord, Slack) can play inline.
  *
  *   node scripts/video.mjs [--url 'http://localhost:3417/?hour=18.3&mood=2'] \
- *     [--size 1200x630] [--dpr 2] [--seconds 12] [--fade 2] [--wait 7000] \
- *     [--out public/og-video.mp4] [--headed]
+ *     [--size 1200x630] [--dpr 2] [--seconds 12] [--fade 2] [--wait 7000] [--crf 23] \
+ *     [--out public/og-video.mp4] [--from .context/og-video.webm] [--headed]
  *
  * The page's own canvas is recorded inside Chrome (`captureStream` into a near-lossless VP9
  * MediaRecorder), so the frames are the engine's, at its own pace; a screenshot loop would be far
  * slower than the sky. Recording starts after `--wait`, once the reveal, TAA and exposure have
- * settled. At `--dpr 2` the canvas is twice the size and ffmpeg halves it, which averages the
- * film grain into something an encoder can keep without smearing the clouds.
+ * settled. At `--dpr 2` the canvas is rendered at twice the size, though Chrome scales the
+ * stream to `--size`. The encoder smooths the film grain away rather than spend bits keeping it
+ * (`--crf`, 23 by default: about 1.2 MB for 12 s), and keeps the clouds.
  *
  * The loop is seamless: `--seconds` plus `--fade` are recorded, and the last `--fade` seconds
  * dissolve into the first, so the video ends on the very frame it starts from. ffmpeg comes from
- * Homebrew (`brew install ffmpeg`); the raw recording is kept beside `--out` as `.webm`.
+ * Homebrew (`brew install ffmpeg`). The raw recording is kept in `.context/og-video.webm`, out of
+ * `public/`; `--from` encodes an earlier one again without recording.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -33,6 +35,8 @@ const { values } = parseArgs({
     fade: { type: 'string', default: '2' },
     wait: { type: 'string', default: '7000' },
     out: { type: 'string', default: 'public/og-video.mp4' },
+    from: { type: 'string' },
+    crf: { type: 'string', default: '23' },
     headed: { type: 'boolean', default: false },
   },
 })
@@ -40,10 +44,11 @@ const { values } = parseArgs({
 const seconds = Number(values.seconds)
 const fade = Number(values.fade)
 const [width, height] = parseSize(values.size)
-const raw = values.out.replace(/\.\w+$/, '.webm')
+const raw = values.from ?? '.context/og-video.webm'
 const ffmpeg = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find(existsSync)
 if (!ffmpeg) throw new Error('No ffmpeg; install it with `brew install ffmpeg`')
 mkdirSync(dirname(values.out), { recursive: true })
+mkdirSync(dirname(raw), { recursive: true })
 
 /** Runs in the page: records the canvas for `ms` and resolves with the frame rate it kept. */
 function record(ms) {
@@ -73,19 +78,23 @@ function record(ms) {
   })
 }
 
-const browser = await launchChrome({ headed: values.headed })
-try {
-  const page = await openPage(browser, values)
-  await page.goto(values.url, { waitUntil: 'load' })
-  console.log(`WebGPU adapter: ${await requireWebGpu(page)}`)
-  await page.waitForTimeout(Number(values.wait))
+if (!values.from) await recordSky()
 
-  const download = page.waitForEvent('download', { timeout: (seconds + fade) * 1000 + 30_000 })
-  const fps = await page.evaluate(record, (seconds + fade) * 1000)
-  await (await download).saveAs(raw)
-  console.log(`Recorded ${raw} at ${fps.toFixed(1)} fps`)
-} finally {
-  await browser.close()
+async function recordSky() {
+  const browser = await launchChrome({ headed: values.headed })
+  try {
+    const page = await openPage(browser, values)
+    await page.goto(values.url, { waitUntil: 'load' })
+    console.log(`WebGPU adapter: ${await requireWebGpu(page)}`)
+    await page.waitForTimeout(Number(values.wait))
+
+    const download = page.waitForEvent('download', { timeout: (seconds + fade) * 1000 + 30_000 })
+    const fps = await page.evaluate(record, (seconds + fade) * 1000)
+    await (await download).saveAs(raw)
+    console.log(`Recorded ${raw} at ${fps.toFixed(1)} fps`)
+  } finally {
+    await browser.close()
+  }
 }
 
 // The first `seconds + fade` of the recording, the head held back: the body plays from `fade`,
@@ -94,13 +103,13 @@ const filter = [
   `[0:v]fps=30,scale=${width}:${height}:flags=lanczos,format=yuv420p,split[a][b]`,
   `[a]trim=${fade}:${seconds + fade},setpts=PTS-STARTPTS[body]`,
   `[b]trim=0:${fade},setpts=PTS-STARTPTS[head]`,
-  `[body][head]xfade=transition=fade:duration=${fade}:offset=${seconds - fade}[out]`,
+  `[body][head]xfade=transition=fade:duration=${fade}:offset=${seconds - fade},format=yuv420p[out]`,
 ].join(';')
 
 const encoded = spawnSync(
   ffmpeg,
   ['-y', '-v', 'error', '-i', raw, '-filter_complex', filter, '-map', '[out]', '-an',
-    '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'veryslow', '-crf', '20', '-tune', 'grain',
+    '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'veryslow', '-crf', values.crf,
     '-movflags', '+faststart', values.out],
   { stdio: 'inherit' },
 )
