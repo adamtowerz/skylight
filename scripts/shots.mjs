@@ -4,9 +4,11 @@
  * PNG each, named predictably so two runs (a baseline and a change) pair up by filename in
  * `sheet.mjs --before … --after …`.
  *
- *   node scripts/shots.mjs --base http://localhost:3417 --hours 7,13,18.3,18.8,19.1,23 \
+ *   node scripts/shots.mjs [--base http://localhost:3418] --hours 7,13,18.3,18.8,19.1,23 \
  *     [--moods 0,1,2] [--dpr 1,2] [--theme dark,light] [--size 1440x900] [--wait 6000] \
  *     [--params 'speed=1'] [--motion] [--burst 16] [--headed] --out .context/shots/<tag>
+ *
+ * `--base` defaults to the served build (`served` in `browser.mjs`).
  *
  * Names are `h<hour>[-m<mood>][-dpr<ratio>][-<theme>][-<wait>ms].png`: the hour always, the
  * others only when that option was given (the wait only when there are several). Every URL has
@@ -27,12 +29,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { launchChrome, list, openPage, requireWebGpu } from './browser.mjs'
+import { launchChrome, list, openPage, requireWebGpu, served } from './browser.mjs'
 import { installFrameCapture, measureFlicker } from './flicker.mjs'
 
 const { values } = parseArgs({
   options: {
-    base: { type: 'string', default: 'http://localhost:3417' },
+    base: { type: 'string', default: served },
     hours: { type: 'string', default: '7,13,18.3,18.8,19.1,23' },
     moods: { type: 'string' },
     dpr: { type: 'string' },

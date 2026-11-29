@@ -6,7 +6,10 @@
 
 import { chromium } from 'playwright'
 
-const webGpuArgs = ['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal']
+/** The served build: on the worktree's own port under Lucet (`lucet.toml`), else on 3417. */
+export const served = `http://localhost:${process.env.LUCET_PORT_WEB ?? 3417}`
+
+const webGpuArgs =['--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal']
 
 export function launchChrome({ headed = false, args = [] } = {}) {
   return chromium.launch({ channel: 'chrome', headless: !headed, args: [...webGpuArgs, ...args] })

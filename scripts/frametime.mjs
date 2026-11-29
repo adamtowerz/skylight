@@ -4,8 +4,10 @@
  * script wraps the WebGPU API before the page runs, asks the device for `timestamp-query`, gives
  * every pass of every `frame` command encoder timestamp writes, and reads them back each frame.
  *
- *   node scripts/frametime.mjs --url 'http://localhost:3417/?hour=18.8&speed=0&mood=1' \
+ *   node scripts/frametime.mjs [--url 'http://localhost:3417/?hour=18.8&speed=0&mood=1'] \
  *     [--size 1440x900] [--dpr 1] [--warmup 4000] [--seconds 5] [--headed]
+ *
+ * `--url` defaults to the served build (`served` in `browser.mjs`) at 18.8, frozen.
  *
  * Prints the median and 90th percentile, per pass (labelled as in the engine) and for the whole
  * frame. On Apple GPUs a pass's begin timestamp reads as the frame's start, so each pass is timed
@@ -14,11 +16,11 @@
  */
 
 import { parseArgs } from 'node:util'
-import { launchChrome, openPage, requireWebGpu } from './browser.mjs'
+import { launchChrome, openPage, requireWebGpu, served } from './browser.mjs'
 
 const { values } = parseArgs({
   options: {
-    url: { type: 'string', default: 'http://localhost:3417/?hour=18.8&speed=0' },
+    url: { type: 'string', default: `${served}/?hour=18.8&speed=0` },
     size: { type: 'string', default: '1440x900' },
     dpr: { type: 'string', default: '1' },
     warmup: { type: 'string', default: '4000' },
